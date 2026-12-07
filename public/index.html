@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PVSR Music</title>
+<meta name="description" content="Música do YouTube Music, com a cara do PVSR Music.">
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="/manifest.webmanifest">
+<!-- iOS: instalável via "Adicionar à Tela de Início" -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="PVSR Music">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<div id="app">
+  <header class="topbar">
+    <div class="brand">
+      <!-- Logo das barrinhas (ic_waveform.xml do APK, recriada em SVG) -->
+      <svg class="logo" viewBox="0 0 24 24" width="30" height="30" aria-hidden="true">
+        <g stroke="#1DB954" stroke-width="1.8" stroke-linecap="round">
+          <line x1="2.5" y1="9.5" x2="2.5" y2="14.5"/>
+          <line x1="5.8" y1="7.5" x2="5.8" y2="16.5"/>
+          <line x1="9.1" y1="5" x2="9.1" y2="19"/>
+          <line x1="12.4" y1="3" x2="12.4" y2="21"/>
+          <line x1="15.7" y1="6" x2="15.7" y2="18"/>
+          <line x1="19" y1="4" x2="19" y2="20"/>
+          <line x1="22.3" y1="8.5" x2="22.3" y2="15.5"/>
+        </g>
+      </svg>
+      <span class="brand-name">PVSR Music</span>
+    </div>
+    <button id="btn-install" class="install-btn" hidden>Instalar app</button>
+  </header>
+
+  <main>
+    <!-- INÍCIO -->
+    <section id="view-home" class="view">
+      <h1 id="greeting">Boa noite</h1>
+      <p class="greeting-sub">O que você quer ouvir hoje?</p>
+      <div id="home-error" class="error" hidden></div>
+      <div id="home-loading" class="loading"><span class="spinner"></span>Carregando músicas…</div>
+
+      <div id="home-content" hidden>
+        <div class="section-head">
+          <h2>Feito para você</h2>
+          <button class="see-all" id="toggle-grid">Ver tudo</button>
+        </div>
+        <div id="grid-made" class="grid-2x2"></div>
+
+        <div class="section-head">
+          <h2>Tocando agora em alta</h2>
+          <button class="see-all" id="toggle-trending">Ver tudo</button>
+        </div>
+        <div id="list-trending" class="track-list"></div>
+      </div>
+    </section>
+
+    <!-- BUSCAR -->
+    <section id="view-search" class="view" hidden>
+      <div class="search-box">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="#888" stroke-width="2"/><line x1="16.5" y1="16.5" x2="21" y2="21" stroke="#888" stroke-width="2" stroke-linecap="round"/></svg>
+        <input id="search-input" type="search" placeholder="Músicas, artistas…" autocomplete="off" enterkeyhint="search">
+      </div>
+      <p id="search-hint" class="hint">Busque no YouTube Music.</p>
+      <div id="search-loading" class="loading" hidden><span class="spinner"></span>Buscando…</div>
+      <div id="search-error" class="error" hidden></div>
+      <div id="list-search" class="track-list"></div>
+    </section>
+
+    <!-- BIBLIOTECA -->
+    <section id="view-library" class="view" hidden>
+      <h2 class="lib-title">Curtidas neste aparelho</h2>
+      <p class="hint">Suas curtidas ficam salvas só neste aparelho.</p>
+      <div id="list-likes" class="track-list"></div>
+      <p id="likes-empty" class="empty" hidden>Nenhuma curtida ainda. Toque no coração de uma música para guardar aqui.</p>
+      <p id="ios-install-hint" class="hint install-hint" hidden>No iPhone: toque em Compartilhar e depois em “Adicionar à Tela de Início” para instalar o app.</p>
+    </section>
+  </main>
+
+  <!-- MINI-PLAYER -->
+  <div id="mini-player" class="mini-player" hidden>
+    <img id="mini-cover" class="mini-cover" src="" alt="">
+    <button id="mini-info" class="mini-info">
+      <span id="mini-title" class="mini-title">—</span>
+      <span id="mini-artist" class="mini-artist">—</span>
+    </button>
+    <button id="mini-like" class="icon-btn" aria-label="Curtir">♡</button>
+    <button id="mini-play" class="icon-btn" aria-label="Tocar ou pausar">▶</button>
+  </div>
+
+  <!-- PLAYER EXPANDIDO -->
+  <div id="player-sheet" class="player-sheet" hidden>
+    <button id="player-close" class="player-close" aria-label="Fechar">⌄</button>
+    <img id="player-cover" class="player-cover" src="" alt="">
+    <div id="player-title" class="player-title">—</div>
+    <div id="player-artist" class="player-artist">—</div>
+    <input id="player-seek" class="player-seek" type="range" min="0" max="100" value="0" step="0.1" aria-label="Progresso">
+    <div class="player-times"><span id="time-now">0:00</span><span id="time-total">0:00</span></div>
+    <div class="player-controls">
+      <button id="btn-prev" class="ctl-btn" aria-label="Anterior">⏮</button>
+      <button id="btn-play" class="ctl-btn ctl-play" aria-label="Tocar ou pausar">▶</button>
+      <button id="btn-next" class="ctl-btn" aria-label="Próxima">⏭</button>
+    </div>
+    <div class="player-bottom">
+      <button id="player-like" class="icon-btn big" aria-label="Curtir">♡</button>
+      <label class="volume">🔊 <input id="player-volume" type="range" min="0" max="100" value="80" aria-label="Volume"></label>
+    </div>
+    <p class="player-note">O áudio continua tocando com a tela desligada no Android. No iPhone, o Safari pode pausar ao bloquear a tela.</p>
+  </div>
+
+  <!-- MENU "..." -->
+  <div id="menu-sheet" class="menu-sheet" hidden>
+    <div id="menu-title" class="menu-title">—</div>
+    <button id="menu-play" class="menu-item">▶&nbsp; Tocar agora</button>
+    <button id="menu-like" class="menu-item">♡&nbsp; Curtir</button>
+    <button id="menu-close" class="menu-item menu-cancel">Cancelar</button>
+  </div>
+  <div id="menu-backdrop" class="menu-backdrop" hidden></div>
+
+  <!-- NAV INFERIOR -->
+  <nav class="bottom-nav">
+    <button class="nav-item active" data-view="home"><span class="nav-icon">⌂</span><span>Início</span></button>
+    <button class="nav-item" data-view="search"><span class="nav-icon">⌕</span><span>Buscar</span></button>
+    <button class="nav-item" data-view="library"><span class="nav-icon">▤</span><span>Biblioteca</span></button>
+  </nav>
+
+  <audio id="audio" preload="auto" playsinline></audio>
+  <div id="toast" class="toast" hidden></div>
+</div>
+<script src="/app.js"></script>
+</body>
+</html>

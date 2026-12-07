@@ -1,0 +1,161 @@
+/* PVSR Music Web — preto espacial (#000) + verde #1DB954, mobile-first. */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+[hidden] { display: none !important; }
+:root {
+  --green: #1DB954;
+  --bg: #000000;
+  --surface: #121212;
+  --surface2: #1e1e1e;
+  --text: #ffffff;
+  --muted: #b3b3b3;
+  --danger: #ff8a80;
+}
+html, body { background: var(--bg); color: var(--text); }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  min-height: 100vh;
+}
+button { font-family: inherit; background: none; border: none; color: inherit; cursor: pointer; }
+input { font-family: inherit; }
+#app { max-width: 480px; margin: 0 auto; min-height: 100vh; position: relative; padding-bottom: 170px; }
+
+/* Topo */
+.topbar {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 18px 16px 8px;
+  position: sticky; top: 0; background: var(--bg); z-index: 20;
+}
+.brand { display: flex; align-items: center; gap: 8px; }
+.brand-name { font-size: 22px; font-weight: 800; letter-spacing: -0.3px; }
+.install-btn {
+  background: var(--green); color: #000; font-weight: 700; font-size: 13px;
+  padding: 8px 12px; border-radius: 20px;
+}
+
+/* Views */
+main { padding: 8px 16px 0; }
+.view h1 { font-size: 30px; font-weight: 800; margin-top: 8px; }
+.greeting-sub { color: var(--muted); font-size: 19px; margin-top: 2px; }
+.hint { color: var(--muted); font-size: 14px; margin: 10px 0; }
+.empty { color: var(--muted); font-size: 15px; margin: 18px 0; line-height: 1.5; }
+.lib-title { font-size: 24px; font-weight: 800; margin-top: 8px; }
+.install-hint { margin-top: 26px; padding-top: 14px; border-top: 1px solid #222; }
+
+/* Seções */
+.section-head { display: flex; align-items: baseline; justify-content: space-between; margin: 26px 0 12px; }
+.section-head h2 { font-size: 21px; font-weight: 800; }
+.see-all { color: var(--green); font-weight: 700; font-size: 15px; }
+
+/* Grade 2x2 "Feito para você" */
+.grid-2x2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.card {
+  border-radius: 12px; overflow: hidden; text-align: left; display: block; width: 100%;
+  background: linear-gradient(160deg, #1DB954 0%, #0b3d1e 100%);
+  min-height: 148px; position: relative; padding: 0;
+}
+.card img { width: 100%; height: 96px; object-fit: cover; display: block; }
+.card-body { padding: 10px 12px 12px; }
+.card-title { font-weight: 800; font-size: 15px; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.card-sub { color: rgba(255,255,255,.85); font-size: 13px; margin-top: 3px; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+.card .note-icon { width: 100%; height: 96px; display: flex; align-items: center; justify-content: center; font-size: 40px; }
+
+/* Lista de faixas */
+.track-list { display: flex; flex-direction: column; gap: 10px; }
+.track-row {
+  display: flex; align-items: center; gap: 12px; width: 100%; text-align: left;
+  background: var(--surface); border-radius: 10px; padding: 8px 10px;
+}
+.track-row:active { background: var(--surface2); }
+.track-thumb { width: 52px; height: 52px; border-radius: 8px; object-fit: cover; flex-shrink: 0; background: linear-gradient(160deg, #00695c, #0b3d1e); }
+.track-info { flex: 1; min-width: 0; }
+.track-title { font-weight: 700; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.track-sub { color: var(--muted); font-size: 13px; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.track-menu { font-size: 20px; color: #ddd; padding: 6px 8px; letter-spacing: 1px; flex-shrink: 0; }
+.track-row.playing .track-title { color: var(--green); }
+
+/* Busca */
+.search-box {
+  display: flex; align-items: center; gap: 10px; background: var(--surface);
+  border-radius: 24px; padding: 10px 14px; margin-top: 10px;
+}
+.search-box input {
+  flex: 1; background: none; border: none; outline: none; color: var(--text); font-size: 16px;
+}
+.search-box input::placeholder { color: #777; }
+
+/* Loading / erro */
+.loading { display: flex; align-items: center; gap: 10px; justify-content: center; color: var(--muted); padding: 60px 0; font-size: 15px; }
+.spinner { width: 22px; height: 22px; border: 3px solid #333; border-top-color: var(--green); border-radius: 50%; animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.error { color: var(--danger); font-size: 14px; line-height: 1.5; margin: 14px 0; }
+.error button { color: var(--green); font-weight: 700; margin-left: 6px; }
+
+/* Mini-player (pílula verde, como no mockup) */
+.mini-player {
+  position: fixed; left: 50%; transform: translateX(-50%);
+  bottom: 76px; width: min(480px, calc(100% - 24px));
+  background: var(--green); color: #000; border-radius: 30px;
+  display: flex; align-items: center; gap: 10px; padding: 8px 10px;
+  box-shadow: 0 6px 24px rgba(0,0,0,.6); z-index: 30;
+}
+.mini-cover { width: 44px; height: 44px; border-radius: 10px; object-fit: cover; background: #0b3d1e; }
+.mini-info { flex: 1; min-width: 0; text-align: left; }
+.mini-title { display: block; font-weight: 800; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mini-artist { display: block; font-size: 12.5px; opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mini-player .icon-btn { color: #000; }
+.icon-btn { font-size: 22px; padding: 6px 8px; line-height: 1; }
+.icon-btn.liked { color: #ff2d55; }
+.mini-player .icon-btn.liked { color: #ff2d55; }
+
+/* Player expandido */
+.player-sheet {
+  position: fixed; inset: 0; z-index: 50; background: #0a0a0a;
+  display: flex; flex-direction: column; align-items: center;
+  padding: 12px 24px 40px; overflow-y: auto;
+}
+.player-close { align-self: flex-start; font-size: 26px; color: var(--muted); padding: 8px; }
+.player-cover { width: min(78vw, 320px); aspect-ratio: 1; border-radius: 14px; object-fit: cover; margin-top: 18px; background: linear-gradient(160deg, #00695c, #0b3d1e); box-shadow: 0 12px 40px rgba(0,0,0,.7); }
+.player-title { font-size: 22px; font-weight: 800; margin-top: 24px; text-align: center; }
+.player-artist { color: var(--muted); font-size: 16px; margin-top: 4px; }
+.player-seek { width: 100%; margin-top: 26px; accent-color: var(--green); }
+.player-times { width: 100%; display: flex; justify-content: space-between; color: var(--muted); font-size: 13px; margin-top: 4px; }
+.player-controls { display: flex; align-items: center; gap: 34px; margin-top: 22px; }
+.ctl-btn { font-size: 30px; }
+.ctl-play { font-size: 56px; color: var(--green); }
+.player-bottom { display: flex; align-items: center; justify-content: space-between; width: 100%; margin-top: 28px; }
+.player-bottom .icon-btn.big { font-size: 28px; }
+.volume { display: flex; align-items: center; gap: 8px; color: var(--muted); }
+.volume input { accent-color: var(--green); width: 130px; }
+.player-note { color: #777; font-size: 12.5px; text-align: center; margin-top: 30px; line-height: 1.5; }
+
+/* Menu "..." */
+.menu-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 40; }
+.menu-sheet {
+  position: fixed; left: 50%; transform: translateX(-50%); bottom: 0; z-index: 41;
+  width: min(480px, 100%); background: var(--surface2); border-radius: 18px 18px 0 0; padding: 10px 16px 26px;
+}
+.menu-title { font-weight: 800; font-size: 16px; padding: 10px 4px 12px; border-bottom: 1px solid #333; margin-bottom: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.menu-item { display: block; width: 100%; text-align: left; font-size: 16px; padding: 13px 4px; }
+.menu-cancel { color: var(--muted); }
+
+/* Nav inferior */
+.bottom-nav {
+  position: fixed; left: 50%; transform: translateX(-50%); bottom: 0;
+  width: min(480px, 100%); background: #0a0a0a; border-top: 1px solid #1c1c1e;
+  display: flex; z-index: 30; padding-bottom: env(safe-area-inset-bottom);
+}
+.nav-item { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 9px 0 10px; color: #888; font-size: 12px; }
+.nav-item.active { color: var(--green); }
+.nav-icon { font-size: 22px; line-height: 1; }
+
+/* Toast */
+.toast {
+  position: fixed; left: 50%; transform: translateX(-50%); bottom: 150px; z-index: 60;
+  background: #fff; color: #000; font-size: 14px; font-weight: 600;
+  padding: 10px 16px; border-radius: 24px; box-shadow: 0 6px 24px rgba(0,0,0,.5);
+  max-width: calc(100% - 40px); text-align: center;
+}
+
+@media (min-width: 500px) {
+  .topbar { padding-top: 22px; }
+}
