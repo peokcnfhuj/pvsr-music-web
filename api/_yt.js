@@ -10,18 +10,28 @@
 // A sessão precisa ser COMPLETA (sem generate_session_locally), porque o
 // player JS do YouTube é necessário para decifrar as URLs. Com sessão
 // local, VISIONOS/ANDROID_VR devolvem LOGIN_REQUIRED.
-const { Innertube } = require('youtubei.js');
+// youtubei.js v18 é ESM-only: require() dele quebra no Node da Vercel
+// (ERR_REQUIRE_ESM → FUNCTION_INVOCATION_FAILED no ar). O Node 24 local
+// aceita require(esm), por isso o erro só aparecia em produção.
+// Carregamento via import() dinâmico, disponível em todo módulo CommonJS.
+let innertubePromise = null;
+function getInnertube() {
+  if (!innertubePromise) {
+    innertubePromise = import('youtubei.js').then((m) => m.Innertube);
+  }
+  return innertubePromise;
+}
 
 const STREAM_CLIENTS = ['VISIONOS', 'ANDROID_VR', 'IOS'];
 
 let ytPromise = null;
 function getYt() {
   if (!ytPromise) {
-    ytPromise = Innertube.create({
+    ytPromise = getInnertube().then((Innertube) => Innertube.create({
       client_type: 'YTMUSIC',
       lang: 'pt',
       location: 'BR',
-    }).catch((e) => { ytPromise = null; throw e; });
+    })).catch((e) => { ytPromise = null; throw e; });
   }
   return ytPromise;
 }
