@@ -1,9 +1,9 @@
 // PVSR Music — Service Worker (PWA).
 // Cache do APP SHELL (html/css/js/manifest/ícones). NÃO cacheia áudio
 // nem respostas de /api/* (o áudio e os dados são sempre frescos).
-// v3: o carregamento da IFrame API agora tem retry automático — o app.js
-// antigo (que desistia na primeira falha) NÃO pode continuar em cache.
-const CACHE = 'pvsr-music-v3';
+// v4: layout responsivo (tablet/desktop) — o styles.css novo NÃO pode
+// ficar preso no cache antigo (antes a coluna era travada em 480px).
+const CACHE = 'pvsr-music-v4';
 const SHELL = [
   '/',
  '/index.html',

@@ -9,6 +9,8 @@
   --text: #ffffff;
   --muted: #b3b3b3;
   --danger: #ff8a80;
+  /* Largura máxima do conteúdo — muda nos breakpoints abaixo. */
+  --app-max: 480px;
 }
 html, body { background: var(--bg); color: var(--text); }
 body {
@@ -17,7 +19,7 @@ body {
 }
 button { font-family: inherit; background: none; border: none; color: inherit; cursor: pointer; }
 input { font-family: inherit; }
-#app { max-width: 480px; margin: 0 auto; min-height: 100vh; position: relative; padding-bottom: 170px; }
+#app { max-width: var(--app-max); margin: 0 auto; min-height: 100vh; position: relative; padding-bottom: 170px; }
 
 /* Topo */
 .topbar {
@@ -93,7 +95,7 @@ main { padding: 8px 16px 0; }
 /* Mini-player (pílula verde, como no mockup) */
 .mini-player {
   position: fixed; left: 50%; transform: translateX(-50%);
-  bottom: 76px; width: min(480px, calc(100% - 24px));
+  bottom: 76px; width: min(var(--app-max), calc(100% - 24px));
   background: var(--green); color: #000; border-radius: 30px;
   display: flex; align-items: center; gap: 10px; padding: 8px 10px;
   box-shadow: 0 6px 24px rgba(0,0,0,.6); z-index: 30;
@@ -132,7 +134,7 @@ main { padding: 8px 16px 0; }
 .menu-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 40; }
 .menu-sheet {
   position: fixed; left: 50%; transform: translateX(-50%); bottom: 0; z-index: 41;
-  width: min(480px, 100%); background: var(--surface2); border-radius: 18px 18px 0 0; padding: 10px 16px 26px;
+  width: min(var(--app-max), 100%); background: var(--surface2); border-radius: 18px 18px 0 0; padding: 10px 16px 26px;
 }
 .menu-title { font-weight: 800; font-size: 16px; padding: 10px 4px 12px; border-bottom: 1px solid #333; margin-bottom: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .menu-item { display: block; width: 100%; text-align: left; font-size: 16px; padding: 13px 4px; }
@@ -141,7 +143,7 @@ main { padding: 8px 16px 0; }
 /* Nav inferior */
 .bottom-nav {
   position: fixed; left: 50%; transform: translateX(-50%); bottom: 0;
-  width: min(480px, 100%); background: #0a0a0a; border-top: 1px solid #1c1c1e;
+  width: min(var(--app-max), 100%); background: #0a0a0a; border-top: 1px solid #1c1c1e;
   display: flex; z-index: 30; padding-bottom: env(safe-area-inset-bottom);
 }
 .nav-item { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 9px 0 10px; color: #888; font-size: 12px; }
@@ -158,4 +160,54 @@ main { padding: 8px 16px 0; }
 
 @media (min-width: 500px) {
   .topbar { padding-top: 22px; }
+}
+
+/* ===== Responsivo: tablet e desktop =====
+   O celular (até 639px) não muda nada: --app-max continua 480px,
+   grade 2 colunas e lista em coluna única, como sempre foi. */
+
+/* Tablet pequeno / celular deitado */
+@media (min-width: 640px) {
+  :root { --app-max: 680px; }
+  main { padding: 12px 24px 0; }
+  .view h1 { font-size: 34px; }
+  .section-head h2 { font-size: 23px; }
+  .grid-2x2 { grid-template-columns: repeat(3, 1fr); }
+  .card { min-height: 160px; }
+}
+
+/* Tablet grande / desktop */
+@media (min-width: 900px) {
+  :root { --app-max: 880px; }
+  main { padding: 16px 32px 0; }
+  .topbar { padding: 22px 32px 10px; }
+  .brand-name { font-size: 24px; }
+  .view h1 { font-size: 36px; }
+  .grid-2x2 { grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  /* minmax(0, 1fr) + min-width: 0: sem isso o título sem quebra de linha
+     (white-space: nowrap) infla a min-content da faixa, as colunas ficam
+     desiguais e a grade estoura a tela para a direita. */
+  .track-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .track-row { min-width: 0; }
+  .search-box { max-width: 640px; }
+  /* Pílula e nav não precisam acompanhar toda a largura: teto de 720px. */
+  .mini-player { width: min(720px, calc(100% - 32px)); }
+  .bottom-nav { width: min(720px, 100%); }
+  .menu-sheet { width: min(560px, 100%); }
+  /* Player expandido: conteúdo centralizado, sem esticar demais. */
+  .player-sheet { padding: 20px 40px 48px; }
+  .player-cover { width: min(36vw, 360px); }
+  .player-seek, .player-times, .player-bottom { max-width: 560px; }
+  .player-title { font-size: 26px; }
+}
+
+/* Desktop largo */
+@media (min-width: 1200px) {
+  :root { --app-max: 1120px; }
+  main { padding: 20px 40px 0; }
+  .topbar { padding: 24px 40px 10px; }
+  .brand-name { font-size: 26px; }
+  .view h1 { font-size: 38px; }
+  .grid-2x2 { grid-template-columns: repeat(4, 1fr); gap: 18px; }
+  .track-list { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 }
