@@ -128,7 +128,10 @@
     <button class="nav-item" data-view="library"><span class="nav-icon">▤</span><span>Biblioteca</span></button>
   </nav>
 
-  <audio id="audio" preload="auto" playsinline></audio>
+  <!-- Player oficial do YouTube (IFrame API) — escondido; só o áudio importa.
+       O embed roda com a conexão de quem ouve, então não sofre o bloqueio
+       que o servidor da Vercel sofre no /api/stream. -->
+  <div id="yt-holder" style="position:fixed;left:-10px;top:-10px;width:2px;height:2px;overflow:hidden;opacity:0;pointer-events:none" aria-hidden="true"><div id="yt-player"></div></div>
   <div id="toast" class="toast" hidden></div>
 </div>
 <script src="/app.js"></script>

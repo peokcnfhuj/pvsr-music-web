@@ -4,7 +4,175 @@
   'use strict';
 
   const $ = (s) => document.querySelector(s);
-  const audio = $('#audio');
+
+  // ---------- player: YouTube IFrame API (áudio no navegador) ----------
+  // O áudio toca no player oficial do YouTube, no NAVEGADOR DE QUEM OUVE
+  // (IP/conexão confiável). O servidor da Vercel é bloqueado pelo YouTube
+  // (LOGIN_REQUIRED no /api/stream), então a reprodução não passa mais por
+  // ele. O adapter abaixo expõe a mesma interface do <audio> antigo
+  // (play/pause/currentTime/duration/volume/paused + eventos play/pause/
+  // ended/error/timeupdate/loadedmetadata), então o resto do app não muda.
+  const audio = (function makeYTAdapter() {
+    const bus = document.createElement('div'); // só para addEventListener/dispatch
+    let yt = null;            // YT.Player
+    let apiReady = false;     // iframe_api carregou e chamou o callback
+    let apiFailed = false;    // script não carregou / demorou demais
+    let playerReady = false;  // onReady do player disparou
+    let createTries = 0;
+    let pendingId = null;     // vídeo pedido antes do player existir
+    let duration = 0;
+    let currentTime = 0;
+    let paused = true;
+    let volume = 0.8;
+    let timer = null;
+    let endedEmitted = false;
+    let lastError = null; // código do último onError do YT (2, 5, 100, 101, 150)
+
+    function emit(name) { bus.dispatchEvent(new Event(name)); }
+    function applyVolume() {
+      if (yt && playerReady) { try { yt.setVolume(Math.round(volume * 100)); } catch (e) {} }
+    }
+    function tick() {
+      if (!yt || !playerReady) return;
+      try {
+        const d = yt.getDuration();
+        const t = yt.getCurrentTime();
+        if (d && !isNaN(d)) duration = d;
+        if (t != null && !isNaN(t)) currentTime = t;
+        emit('timeupdate');
+      } catch (e) {}
+    }
+    function startTimer() { stopTimer(); timer = setInterval(tick, 250); }
+    function stopTimer() { if (timer) { clearInterval(timer); timer = null; } }
+
+    function onStateChange(ev) {
+      const S = window.YT && window.YT.PlayerState;
+      if (!S) return;
+      if (ev.data === S.PLAYING) {
+        paused = false;
+        endedEmitted = false;
+        emit('play');
+        startTimer();
+        tick();
+      } else if (ev.data === S.PAUSED) {
+        paused = true;
+        stopTimer();
+        tick();
+        emit('pause');
+      } else if (ev.data === S.ENDED) {
+        paused = true;
+        stopTimer();
+        if (!endedEmitted) { endedEmitted = true; emit('ended'); }
+      } else if (ev.data === S.CUED) {
+        try { const d = yt.getDuration(); if (d) duration = d; } catch (e) {}
+        emit('loadedmetadata');
+      }
+    }
+
+    function onError(ev) {
+      // 2=parâmetro inválido, 5=erro do player, 100=vídeo não existe,
+      // 101/150=incorporação desativada pelo dono do vídeo.
+      lastError = ev && ev.data;
+      paused = true;
+      stopTimer();
+      emit('error');
+    }
+
+    function createPlayer() {
+      if (!window.YT || !window.YT.Player || yt) return;
+      if (createTries >= 5) return;
+      createTries += 1;
+      try {
+        yt = new window.YT.Player('yt-player', {
+          width: '1',
+          height: '1',
+          playerVars: { autoplay: 0, controls: 0, disablekb: 1, fs: 0, playsinline: 1, rel: 0, origin: location.origin },
+          events: {
+            onReady: () => {
+              playerReady = true;
+              applyVolume();
+              if (pendingId) { const id = pendingId; pendingId = null; loadId(id); }
+            },
+            onStateChange,
+            onError,
+          },
+        });
+      } catch (e) {
+        yt = null;
+        setTimeout(createPlayer, 1000);
+      }
+    }
+
+    function loadId(id) {
+      if (!id) return;
+      if (!yt || !playerReady) { pendingId = id; return; }
+      pendingId = null;
+      try { yt.loadVideoById({ videoId: id, startSeconds: 0 }); } catch (e) { /* onError cobre */ }
+    }
+
+    // Carrega a IFrame API (https://www.youtube.com/iframe_api).
+    window.onYouTubeIframeAPIReady = () => { apiReady = true; createPlayer(); };
+    (function loadAPI() {
+      if (window.YT && window.YT.Player) { apiReady = true; createPlayer(); return; }
+      const s = document.createElement('script');
+      s.src = 'https://www.youtube.com/iframe_api';
+      s.async = true;
+      s.onerror = () => {
+        if (!apiFailed) { apiFailed = true; toast('Não consegui carregar o player do YouTube. Verifique a conexão e tente de novo.'); }
+      };
+      document.head.appendChild(s);
+      setTimeout(() => {
+        if (!apiReady && !apiFailed) {
+          apiFailed = true;
+          toast('O player do YouTube está demorando para carregar. Verifique a conexão e tente de novo.');
+        }
+      }, 20000);
+    })();
+
+    const adapter = {
+      _src: '',
+      get src() { return this._src; },
+      set src(v) { this._src = v || ''; },
+      get paused() { return paused; },
+      get duration() { return duration; },
+      get currentTime() { return currentTime; },
+      set currentTime(v) {
+        currentTime = +v || 0;
+        if (yt && playerReady) { try { yt.seekTo(currentTime, true); } catch (e) {} }
+      },
+      get volume() { return volume; },
+      set volume(v) { volume = Math.max(0, Math.min(1, +v || 0)); applyVolume(); },
+      addEventListener: (n, f, o) => bus.addEventListener(n, f, o),
+      removeEventListener: (n, f, o) => bus.removeEventListener(n, f, o),
+      play() {
+        if (yt && playerReady) { try { yt.playVideo(); } catch (e) {} }
+        else if (adapter._src) { loadId(adapter._src.replace(/^yt:/, '')); }
+        return Promise.resolve();
+      },
+      pause() {
+        if (yt && playerReady) { try { yt.pauseVideo(); } catch (e) {} }
+        return Promise.resolve();
+      },
+      // Troca a faixa: carrega o vídeo no player oficial (dá play sozinho).
+      loadVideo(id) {
+        adapter._src = 'yt:' + id;
+        paused = true;
+        currentTime = 0;
+        duration = 0;
+        loadId(id);
+      },
+      // Depuração/testes: estado do player do YouTube (-1 = sem player).
+      get _ytState() {
+        try { return yt && playerReady ? yt.getPlayerState() : -1; } catch (e) { return -1; }
+      },
+      get _apiReady() { return apiReady; },
+      get _playerReady() { return playerReady; },
+      get _apiFailed() { return apiFailed; },
+      get _lastError() { return lastError; },
+    };
+    return adapter;
+  })();
+  window.__pvsrAudio = audio; // depuração/testes automatizados
 
   // ---------- estado ----------
   const state = {
@@ -251,7 +419,7 @@
   $('#menu-like').addEventListener('click', () => { const t = menuTrack; closeMenu(); if (t) toggleLike(t); });
 
   // ---------- player ----------
-  async function playTrack(track, queue) {
+  function playTrack(track, queue) {
     if (!track) return;
     state.queue = Array.isArray(queue) && queue.length ? queue : [track];
     state.index = Math.max(0, state.queue.findIndex((t) => t.id === track.id));
@@ -259,15 +427,9 @@
     updatePlayerUI();
     setMediaSession(state.current);
     $('#mini-player').hidden = false;
-    try {
-      const res = await fetch('/api/stream?id=' + encodeURIComponent(state.current.id));
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Falha ao tocar');
-      audio.src = data.url;
-      audio.play().catch((e) => toast('Não consegui tocar: ' + e.message));
-    } catch (e) {
-      toast(e.message);
-    }
+    // O áudio toca no player oficial do YouTube (IFrame API) no navegador
+    // de quem ouve — sem passar pelo /api/stream do servidor.
+    audio.loadVideo(state.current.id);
   }
 
   function playIndex(i) {
@@ -356,7 +518,14 @@
   audio.addEventListener('pause', () => setPlayingUI(false));
   audio.addEventListener('ended', nextTrack);
   audio.addEventListener('error', () => {
-    if (audio.src) toast('Erro ao tocar o áudio. Tente outra música.');
+    if (!audio.src) return;
+    toast('Erro ao tocar o áudio. Tente outra música.');
+    // Faixa não incorporável (ou outro erro do player): pula para a
+    // próxima sem travar o app.
+    const badId = state.current && state.current.id;
+    setTimeout(() => {
+      if (state.current && state.current.id === badId) nextTrack();
+    }, 800);
   });
   audio.addEventListener('timeupdate', () => {
     if (audio.duration && !$('#player-seek').matches(':active')) {
