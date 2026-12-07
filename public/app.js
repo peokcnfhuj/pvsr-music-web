@@ -27,6 +27,14 @@
     let timer = null;
     let endedEmitted = false;
     let lastError = null; // código do último onError do YT (2, 5, 100, 101, 150)
+    let apiAttempts = 0;     // tentativas de carregar o script já iniciadas
+    let apiLoading = false;  // há um <script> da API pendente
+    let apiRetryScheduled = false; // retry já agendado (evita agendar 2x)
+    let apiTimer = null;     // timeout da tentativa atual
+    let apiStatus = 'loading'; // 'loading' | 'ready' | 'failed' (visível no mini-player)
+    const MAX_API_ATTEMPTS = 4;               // tentativas automáticas por rodada
+    const API_RETRY_DELAYS = [1500, 3000, 6000]; // espera entre as tentativas 1→2, 2→3, 3→4
+    const API_ATTEMPT_TIMEOUT = 12000;        // ms esperando cada tentativa
 
     function emit(name) { bus.dispatchEvent(new Event(name)); }
     function applyVolume() {
@@ -67,6 +75,7 @@
         try { const d = yt.getDuration(); if (d) duration = d; } catch (e) {}
         emit('loadedmetadata');
       }
+      emit('ytstatechange'); // mini-player mostra "Carregando…" enquanto bufferiza
     }
 
     function onError(ev) {
@@ -105,29 +114,83 @@
 
     function loadId(id) {
       if (!id) return;
-      if (!yt || !playerReady) { pendingId = id; return; }
+      if (!yt || !playerReady) { pendingId = id; ensureAPI(); return; }
       pendingId = null;
       try { yt.loadVideoById({ videoId: id, startSeconds: 0 }); } catch (e) { /* onError cobre */ }
     }
 
-    // Carrega a IFrame API (https://www.youtube.com/iframe_api).
-    window.onYouTubeIframeAPIReady = () => { apiReady = true; createPlayer(); };
-    (function loadAPI() {
-      if (window.YT && window.YT.Player) { apiReady = true; createPlayer(); return; }
+    // Carrega a IFrame API (https://www.youtube.com/iframe_api) COM RETRY.
+    // No celular do usuário o script pode falhar (navegador embutido de
+    // outro app, rede instável): em vez de desistir de vez, tenta de novo
+    // sozinho até MAX_API_ATTEMPTS vezes, com espera crescente. Se esgotar,
+    // o próximo toque do usuário numa música começa uma nova rodada.
+    function setApiStatus(s) {
+      if (apiStatus === s) return;
+      apiStatus = s;
+      emit('apistatus');
+    }
+    function apiAttemptFailed() {
+      apiLoading = false;
+      clearTimeout(apiTimer);
+      apiTimer = null;
+      if (apiReady) return;
+      if (apiAttempts < MAX_API_ATTEMPTS) {
+        if (apiRetryScheduled) return;
+        apiRetryScheduled = true;
+        const delay = API_RETRY_DELAYS[apiAttempts - 1] || 6000;
+        setTimeout(() => { apiRetryScheduled = false; loadAPI(); }, delay);
+      } else {
+        apiFailed = true;
+        setApiStatus('failed');
+        toast('Não consegui carregar o player do YouTube. Toque numa música para tentar de novo.');
+      }
+    }
+    function loadAPI() {
+      if (apiReady) { createPlayer(); return; }
+      if (apiLoading) return; // já há uma tentativa em curso
+      if (apiAttempts >= MAX_API_ATTEMPTS) {
+        apiFailed = true;
+        setApiStatus('failed');
+        return;
+      }
+      if (window.YT && window.YT.Player) {
+        apiReady = true;
+        setApiStatus('ready');
+        createPlayer();
+        return;
+      }
+      apiAttempts += 1;
+      apiRetryScheduled = false;
+      apiFailed = false;
+      apiLoading = true;
+      setApiStatus('loading');
       const s = document.createElement('script');
       s.src = 'https://www.youtube.com/iframe_api';
       s.async = true;
-      s.onerror = () => {
-        if (!apiFailed) { apiFailed = true; toast('Não consegui carregar o player do YouTube. Verifique a conexão e tente de novo.'); }
-      };
+      s.onerror = () => apiAttemptFailed();
       document.head.appendChild(s);
-      setTimeout(() => {
-        if (!apiReady && !apiFailed) {
-          apiFailed = true;
-          toast('O player do YouTube está demorando para carregar. Verifique a conexão e tente de novo.');
-        }
-      }, 20000);
-    })();
+      clearTimeout(apiTimer);
+      apiTimer = setTimeout(() => { if (!apiReady) apiAttemptFailed(); }, API_ATTEMPT_TIMEOUT);
+    }
+    // Chamado quando o usuário toca numa música / play: se a API ainda não
+    // está pronta, (re)dispara o carregamento em vez de ficar parado.
+    function ensureAPI() {
+      if (apiReady) { createPlayer(); return; }
+      if (apiLoading) return;
+      if (apiAttempts >= MAX_API_ATTEMPTS) apiAttempts = 0; // nova rodada por toque do usuário
+      loadAPI();
+    }
+    window.onYouTubeIframeAPIReady = () => {
+      clearTimeout(apiTimer);
+      apiTimer = null;
+      apiLoading = false;
+      apiRetryScheduled = false;
+      apiReady = true;
+      apiFailed = false;
+      setApiStatus('ready');
+      createPlayer();
+    };
+    loadAPI();
 
     const adapter = {
       _src: '',
@@ -166,6 +229,8 @@
         try { return yt && playerReady ? yt.getPlayerState() : -1; } catch (e) { return -1; }
       },
       get _apiReady() { return apiReady; },
+      get _apiStatus() { return apiStatus; },
+      get _apiAttempts() { return apiAttempts; },
       get _playerReady() { return playerReady; },
       get _apiFailed() { return apiFailed; },
       get _lastError() { return lastError; },
@@ -442,13 +507,28 @@
     if (state.index - 1 >= 0) playIndex(state.index - 1);
   }
 
+  // Legenda do mini-player: mostra o estado do player do YouTube quando
+  // ele ainda não está pronto, para o usuário VER o que está acontecendo
+  // em vez de uma falha silenciosa.
+  function miniSubtitle() {
+    const t = state.current;
+    if (!t) return '—';
+    const st = audio._apiStatus;
+    if (st === 'loading') return (t.artist || '') + ' • Carregando player…';
+    if (st === 'failed') return (t.artist || '') + ' • Toque para tentar de novo';
+    // API pronta mas o vídeo ainda bufferizando (3) ou na fila (5):
+    // mostra que está carregando em vez de só o nome do artista.
+    if (!state.playing && (audio._ytState === 3 || audio._ytState === 5)) return (t.artist || '') + ' • Carregando…';
+    return (t.artist || '') + (state.playing ? ' • Tocando agora' : '');
+  }
+
   function updatePlayerUI() {
     const t = state.current;
     if (!t) return;
     const thumb = t.thumbnail || '';
     $('#mini-cover').src = thumb;
     $('#mini-title').textContent = t.title;
-    $('#mini-artist').textContent = (t.artist || '') + (state.playing ? ' • Tocando agora' : '');
+    $('#mini-artist').textContent = miniSubtitle();
     $('#player-cover').src = thumb;
     $('#player-title').textContent = t.title;
     $('#player-artist').textContent = t.artist || '';
@@ -479,9 +559,7 @@
     state.playing = playing;
     $('#mini-play').textContent = playing ? '⏸' : '▶';
     $('#btn-play').textContent = playing ? '⏸' : '▶';
-    if (state.current) {
-      $('#mini-artist').textContent = (state.current.artist || '') + (playing ? ' • Tocando agora' : '');
-    }
+    if (state.current) $('#mini-artist').textContent = miniSubtitle();
     if ('mediaSession' in navigator) {
       try { navigator.mediaSession.playbackState = playing ? 'playing' : 'paused'; } catch (e) {}
     }
@@ -514,6 +592,8 @@
   }
 
   // ---------- eventos do áudio ----------
+  audio.addEventListener('apistatus', () => { if (state.current) $('#mini-artist').textContent = miniSubtitle(); });
+  audio.addEventListener('ytstatechange', () => { if (state.current) $('#mini-artist').textContent = miniSubtitle(); });
   audio.addEventListener('play', () => setPlayingUI(true));
   audio.addEventListener('pause', () => setPlayingUI(false));
   audio.addEventListener('ended', nextTrack);
